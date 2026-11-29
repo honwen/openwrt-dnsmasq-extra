@@ -107201,7 +107201,6 @@ xlog.snssdk.com
 ug.snssdk.com
 abtest-ch.snssdk.com
 tsearch.snssdk.com
-i.snssdk.com
 mercury-sdk.snssdk.com
 mssdk.snssdk.com
 log-hl.snssdk.com
@@ -146094,7 +146093,6 @@ content-analyticsadmin.googleapis.com
 analytics.googleapis.com
 googleads.googleapis.com
 firebasedynamiclinks.googleapis.com
-notifications.googleapis.com
 play.googleapis.com
 telemetry.googleapis.com
 c.bingapis.com
@@ -171171,7 +171169,6 @@ bloodhound.spotify.com
 adeventtrackermonitoring.spotify.com
 log.spotify.com
 pixel.spotify.com
-wl.spotify.com
 adstudio.spotify.com
 crashdump.spotify.com
 adeventtracker.spotify.com
