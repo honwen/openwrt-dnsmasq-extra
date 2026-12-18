@@ -44,8 +44,131 @@ auto_cat() {
 	done
 }
 
+valid_resolver_port() {
+	case "$1" in
+		'' | *[!0-9]*) return 1 ;;
+	esac
+	[ "$1" -gt 0 ] 2>/dev/null && [ "$1" -le 65535 ] 2>/dev/null
+}
+
+resolver_listening() {
+	netstat -lnup 2>/dev/null | awk -v port="$2" -v owner="${3:-[0-9]+}/$1" '
+		$1 ~ /^udp/ && $NF ~ ("^" owner "$") &&
+		($4 == "127.0.0.1:" port || $4 == "0.0.0.0:" port || $4 == ":::" port || $4 == "[::]:" port) {
+			found = 1
+			exit
+		}
+		END { exit !found }
+	'
+}
+
+wait_for_resolver() {
+	local retry
+	for retry in 1 2 3; do
+		resolver_listening "$@" && return 0
+		sleep 1
+	done
+	resolver_listening "$@"
+}
+
+configure_resolver_override() {
+	local direct_domains="$1"
+	local service port action server pid domain
+	local ports="" direct_ports="" tcpport=8200
+	for service in aiodns dcompass smartdns dnsproxy; do
+		uci_bool_by_type "$NAME" general "overwrite_$service" &&
+			[ -x "/usr/bin/$service" ] &&
+			[ -x "/etc/init.d/$service" ] &&
+			uci_bool_by_type "$service" "$service" enable || continue
+
+		case "$service" in
+			aiodns) port=$(uci_get_by_type aiodns aiodns port 7200) ;;
+			dcompass) port=$(uci_get_by_type dcompass dcompass port 7500) ;;
+			smartdns)
+				port=$(uci_get_by_type smartdns smartdns port 7700)
+				valid_resolver_port "$port" || continue
+				port=$(expr "$port" + 1)
+				;;
+			dnsproxy) port=$(uci_get_by_type dnsproxy dnsproxy port_cn 7201) ;;
+		esac
+		valid_resolver_port "$port" || continue
+		port=$(expr "$port" + 0)
+
+		if ! resolver_listening "$service" "$port"; then
+			# SmartDNS and dcompass can start after dnsmasq-extra during boot.
+			action=start
+			case "$service" in
+				smartdns | dnsproxy)
+					if ! uci_bool_by_type "$service" "$service" enable_cn; then
+						sed 's+\(enable_cn[ \t]*\)[^ ]*$+\1yes+g' -i "/etc/config/$service" || continue
+						action=restart
+					fi
+					;;
+			esac
+			"/etc/init.d/$service" "$action" >/dev/null 2>&1 || continue
+			wait_for_resolver "$service" "$port" || continue
+		fi
+
+		ports="$ports $port"
+		[ "$service" = dnsproxy ] || direct_ports="$direct_ports $port"
+	done
+
+	if [ -x /usr/bin/dnsFtcp ]; then
+		for server in $(uci_get_by_type "$NAME" general overwrite_tcp_ns); do
+			case "$server" in
+				*[:#]*) valid_resolver_port "${server#*[:#]}" || continue ;;
+			esac
+			tcpport=$((tcpport + 1))
+			valid_resolver_port "$tcpport" || break
+			/usr/bin/dnsFtcp -p "$tcpport" -s "$server" >/dev/null 2>&1 &
+			pid=$!
+			if wait_for_resolver dnsFtcp "$tcpport" "$pid"; then
+				ports="$ports $tcpport"
+			else
+				kill "$pid" 2>/dev/null
+				wait "$pid" 2>/dev/null
+			fi
+		done
+	fi
+
+	if [ -z "$ports" ]; then
+		printf '\nNo replacement DNS listener is available; using the system resolvers.\n' >&2
+		return 0
+	fi
+
+	local direct_rules
+	direct_rules=$(mktemp "$TARGET/.direct.XXXXXX") || return 1
+	if ! sed -n '/^server=\/.*\/#$/s/#$//p' "$TARGET"/*.conf >"$direct_rules" ||
+		! sed -i '/^server=\/.*\/#$/d' "$TARGET"/*.conf; then
+		rm -f "$direct_rules"
+		return 1
+	fi
+	for port in $ports; do
+		if ! sed "s+$+127.0.0.1#$port+" "$direct_rules" >>"$TARGET/misc_direct.conf"; then
+			rm -f "$direct_rules"
+			return 1
+		fi
+	done
+	rm -f "$direct_rules"
+	sort -u -o "$TARGET/misc_direct.conf" "$TARGET/misc_direct.conf" || return 1
+
+	{
+		for port in $ports; do
+			printf 'server=127.0.0.1#%s\n' "$port" || return 1
+		done
+		for port in $direct_ports; do
+			for domain in $direct_domains; do
+				printf 'server=/%s/127.0.0.1#%s\n' "$domain" "$port" || return 1
+			done
+		done
+		printf 'no-resolv\n'
+	} >>"$TARGET/misc_custom.conf" || return 1
+	echo -n ', OVERWRITE-RESOLVE'
+}
+
 start() {
 	uci_bool_by_type ${NAME} general enable || exit 0
+	local invalid_rules='/\/\//d; /[0-9]\/[0-9]/d'
 	echo -en "Geneareting : $NAME\n    "
 	mkdir -p "$TARGET"
 	echo -e "conf-dir=$TARGET" >"$TARGET/../dnsmasq-extra.conf"
@@ -88,22 +211,65 @@ start() {
 
 	# clean_server
 	local tcpport=8300
+	local upstream upstream_port tcp_upstream clean_conf
 	for server in $(uci_get_by_type ${NAME} general clean_server); do
+		upstream=$server
+		case "$server" in
+			*/*)
+				printf '\nInvalid clean_server: %s\n' "$server" >&2
+				continue
+				;;
+			*'#'* | *:*:*) ;;
+			*:*) upstream="${server%:*}#${server##*:}" ;;
+		esac
+		case "$upstream" in
+			*'#'*)
+				upstream_port=${upstream##*#}
+				if ! [ "$upstream_port" -gt 0 ] 2>/dev/null || ! [ "$upstream_port" -le 65535 ] 2>/dev/null; then
+					printf '\nInvalid clean_server port: %s\n' "$server" >&2
+					continue
+				fi
+				;;
+		esac
+
 		tcpport=$((tcpport + 1))
-		(/usr/bin/dnsFtcp -p $tcpport -s ${server}:53 >/dev/null 2>&1) &
+		tcp_upstream=
+		# dnsFtcp only accepts IPv4 upstream addresses.
+		case "${upstream%%#*}" in
+			'' | *[!0-9.]*) ;;
+			*) tcp_upstream="127.0.0.1#$tcpport" ;;
+		esac
+
+		clean_conf=$(mktemp "$TARGET/.clean.XXXXXX") || return 1
+		if ! {
+			auto_cat 'gfwlist' 'tldn' /etc/homeproxy/resources/proxy_list.txt
+			for it in $x_direct; do
+				printf '%s\n' "$it"
+			done
+		} | awk -v upstream="$upstream" -v tcp="$tcp_upstream" 'NF {
+			print "server=/" $0 "/" upstream
+			if (tcp != "")
+				print "server=/" $0 "/" tcp
+		}' >"$clean_conf" || ! sed "$invalid_rules" -i "$clean_conf"; then
+			rm -f "$clean_conf"
+			return 1
+		fi
+
+		if ! dnsmasq --test --conf-file="$clean_conf" >/dev/null 2>&1; then
+			printf '\nInvalid clean_server configuration: %s\n' "$server" >&2
+			rm -f "$clean_conf"
+			continue
+		fi
+		if ! mv -f "$clean_conf" "$TARGET/clean_${server}.conf"; then
+			rm -f "$clean_conf"
+			return 1
+		fi
 
 		echo -n "CLEAN-DNS:${server}, "
-		auto_cat 'gfwlist' 'tldn' /etc/homeproxy/resources/proxy_list.txt |
-			sed "s/^/server=\//;s/$/\/${server}/" >${TARGET}/clean_${server}.conf
-
-		echo -n "CLEAN-DNS-TCP:${server}, "
-		auto_cat 'gfwlist' 'tldn' /etc/homeproxy/resources/proxy_list.txt |
-			sed "s/^/server=\//;s/$/\/127.0.0.1#${tcpport}/" >>${TARGET}/clean_${server}.conf
-
-		for it in $x_direct; do
-			echo "server=/${it}/${server}" >>${TARGET}/plugin_${plugin}.conf
-			echo "server=/${it}/127.0.0.1#${tcpport}" >>${TARGET}/plugin_${plugin}.conf
-		done
+		if [ -n "$tcp_upstream" ]; then
+			/usr/bin/dnsFtcp -p "$tcpport" -s "$upstream" >/dev/null 2>&1 &
+			echo -n "CLEAN-DNS-TCP:${server}, "
+		fi
 	done
 
 	uci_bool_by_type ${NAME} general adblock && {
@@ -126,78 +292,14 @@ start() {
 			}
 		done
 
-		uci_bool_by_type ${NAME} general overwrite_resolve && {
-			_tmp_list="/tmp/.custom.$(date '+%s').list"
-			sed -n 's+#$++p' ${TARGET}/*.conf >$_tmp_list
-
-			sed "/\/#$/d" -i ${TARGET}/*.conf
-
-			uci_bool_by_type ${NAME} general overwrite_aiodns && {
-				[ -x /usr/bin/aiodns ] && {
-					local aiodns_port=$(uci_get_by_type aiodns aiodns port 7100)
-					for it in $x_direct; do
-						echo "server=/${it}/127.0.0.1#${aiodns_port}" >>${TARGET}/misc_custom.conf
-					done
-					echo "server=127.0.0.1#$aiodns_port" >>${TARGET}/misc_custom.conf
-					sed "s+$+127.0.0.1#$aiodns_port+g" $_tmp_list >>${TARGET}/misc_direct.conf
-				}
-			}
-
-			uci_bool_by_type ${NAME} general overwrite_dcompass && {
-				[ -x /usr/bin/dcompass ] && {
-					local dcompass_port=$(uci_get_by_type dcompass dcompass port 7500)
-					for it in $x_direct; do
-						echo "server=/${it}/127.0.0.1#${dcompass_port}" >>${TARGET}/misc_custom.conf
-					done
-					echo "server=127.0.0.1#$dcompass_port" >>${TARGET}/misc_custom.conf
-					sed "s+$+127.0.0.1#$dcompass_port+g" $_tmp_list >>${TARGET}/misc_direct.conf
-				}
-			}
-
-			uci_bool_by_type ${NAME} general overwrite_smartdns && {
-				[ -x /usr/bin/smartdns ] && {
-					pgrep -f 'smartdns.cn.conf' >/dev/null || {
-						sed 's+\(enable_cn[ \t]*\)[^ ]*$+\1yes+g' -i /etc/config/smartdns
-						/etc/init.d/smartdns restart >/dev/null 2>&1
-					}
-					local smartdns_port=$(($(uci_get_by_type smartdns smartdns port 0000) + 1))
-					for it in $x_direct; do
-						echo "server=/${it}/127.0.0.1#${smartdns_port}" >>${TARGET}/misc_custom.conf
-					done
-					echo "server=127.0.0.1#$smartdns_port" >>${TARGET}/misc_custom.conf
-					sed "s+$+127.0.0.1#$smartdns_port+g" $_tmp_list >>${TARGET}/misc_direct.conf
-				}
-			}
-
-			uci_bool_by_type ${NAME} general overwrite_dnsproxy && {
-				[ -x /usr/bin/dnsproxy ] && {
-					local dnsproxy_port=$(uci_get_by_type dnsproxy dnsproxy port_cn 0000)
-					pgrep -f "\-p $dnsproxy_port" >/dev/null || {
-						sed 's+\(enable_cn[ \t]*\)[^ ]*$+\1yes+g' -i /etc/config/dnsproxy
-						/etc/init.d/dnsproxy restart >/dev/null 2>&1
-					}
-					echo "server=127.0.0.1#$dnsproxy_port" >>${TARGET}/misc_custom.conf
-					sed "s+$+127.0.0.1#$dnsproxy_port+g" $_tmp_list >>${TARGET}/misc_direct.conf
-				}
-			}
-
-			local tcpport=8200
-			for server in $(uci_get_by_type ${NAME} general overwrite_tcp_ns); do
-				tcpport=$((tcpport + 1))
-				(/usr/bin/dnsFtcp -p $tcpport -s ${server} >/dev/null 2>&1) &
-				echo "server=127.0.0.1#${tcpport}" >>${TARGET}/misc_custom.conf
-				sed "s+$+127.0.0.1#$tcpport+g" $_tmp_list >>${TARGET}/misc_direct.conf
-			done
-
-			echo -n ", OVERWRITE-RESOLVE" && echo 'no-resolv' >>${TARGET}/misc_custom.conf
-			echo "$(sort -u ${TARGET}/misc_direct.conf)" >${TARGET}/misc_direct.conf
-			rm -f /tmp/.custom.*.list
-		}
+		if uci_bool_by_type "$NAME" general overwrite_resolve; then
+			configure_resolver_override "$x_direct" || return 1
+		fi
 	}
 
 	echo "$(sort -u ${TARGET}/misc_custom.conf)" >${TARGET}/misc_custom.conf
 
-	sed '/\/\//d; /[0-9]\/[0-9]/d' -i ${TARGET}/*
+	sed "$invalid_rules" -i ${TARGET}/*
 
 	(/etc/init.d/dnsmasq restart >/dev/null 2>&1) && rules
 	# (/etc/init.d/dnsmasq reload >/dev/null 2>&1) && rules
