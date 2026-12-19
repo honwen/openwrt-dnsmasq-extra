@@ -2,8 +2,10 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=aiodns
-PKG_VERSION:=v2026.1002
-PKG_RELEASE:=ec3c708de9
+PKG_UPSTREAM_VERSION:=v2026.1002
+PKG_SOURCE_VERSION:=ec3c708de9
+PKG_VERSION:=$(patsubst v%,%,$(PKG_UPSTREAM_VERSION))~$(PKG_SOURCE_VERSION)
+PKG_RELEASE:=1
 PKG_MAINTAINER:=honwen <https://github.com/honwen>
 
 # OpenWrt ARCH: arm, aarch64, i386, x86_64, mips, mipsel
@@ -25,9 +27,9 @@ ifeq ($(ARCH),aarch64)
 	PKG_ARCH:=arm64
 endif
 
-PKG_SOURCE:=$(PKG_NAME)-linux-$(PKG_ARCH)-$(PKG_VERSION)@$(PKG_RELEASE).tar.gz
-PKG_SOURCE_URL:=https://github.com/honwen/aiodns/releases/download/$(PKG_VERSION)/
-PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)-$(PKG_RELEASE)
+PKG_SOURCE:=$(PKG_NAME)-linux-$(PKG_ARCH)-$(PKG_UPSTREAM_VERSION)@$(PKG_SOURCE_VERSION).tar.gz
+PKG_SOURCE_URL:=https://github.com/honwen/aiodns/releases/download/$(PKG_UPSTREAM_VERSION)/
+PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_UPSTREAM_VERSION)-$(PKG_SOURCE_VERSION)
 PKG_HASH:=skip
 
 include $(INCLUDE_DIR)/package.mk

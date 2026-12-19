@@ -2,8 +2,10 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=dcompass
-PKG_VERSION:=20220316
-PKG_RELEASE:=1022
+PKG_UPSTREAM_VERSION:=build-20220316_1022
+BUILD_PARTS:=$(subst _, ,$(patsubst build-%,%,$(PKG_UPSTREAM_VERSION)))
+PKG_VERSION:=$(firstword $(BUILD_PARTS))
+PKG_RELEASE:=$(lastword $(BUILD_PARTS))
 PKG_MAINTAINER:=honwen <https://github.com/honwen>
 
 # OpenWrt ARCH: arm, aarch64, i386, x86_64, mips, mipsel
@@ -23,8 +25,8 @@ ifeq ($(ARCH),aarch64)
 endif
 
 PKG_SOURCE:=dcompass-$(PKG_ARCH)
-# PKG_SOURCE_URL:=https://github.com/compassd/dcompass/releases/download/build-$(PKG_VERSION)_$(PKG_RELEASE)/
-PKG_SOURCE_URL:=https://github.com/honwen/dcompass/releases/download/build-$(PKG_VERSION)_$(PKG_RELEASE)/
+# PKG_SOURCE_URL:=https://github.com/compassd/dcompass/releases/download/$(PKG_UPSTREAM_VERSION)/
+PKG_SOURCE_URL:=https://github.com/honwen/dcompass/releases/download/$(PKG_UPSTREAM_VERSION)/
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_ARCH)-$(PKG_VERSION)_$(PKG_RELEASE)
 PKG_HASH:=skip
 
