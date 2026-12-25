@@ -2,8 +2,10 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=dnsproxy
-PKG_VERSION:=2026-10-01
-PKG_RELEASE:=0.86.0
+PKG_SOURCE_DATE:=2026-12-07
+PKG_UPSTREAM_VERSION:=0.87.1
+PKG_VERSION:=$(subst -,.,$(PKG_SOURCE_DATE)).$(PKG_UPSTREAM_VERSION)
+PKG_RELEASE:=1
 PKG_MAINTAINER:=honwen <https://github.com/honwen>
 
 # OpenWrt ARCH: arm, aarch64, i386, x86_64, mips, mipsel
@@ -25,9 +27,9 @@ ifeq ($(ARCH),aarch64)
 	PKG_ARCH:=arm64
 endif
 
-PKG_SOURCE:=$(PKG_NAME)-linux-$(PKG_ARCH)-v$(PKG_RELEASE).tar.gz
-PKG_SOURCE_URL:=https://github.com/AdguardTeam/dnsproxy/releases/download/v$(PKG_RELEASE)/
-PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_RELEASE)
+PKG_SOURCE:=$(PKG_NAME)-linux-$(PKG_ARCH)-v$(PKG_UPSTREAM_VERSION).tar.gz
+PKG_SOURCE_URL:=https://github.com/AdguardTeam/dnsproxy/releases/download/v$(PKG_UPSTREAM_VERSION)/
+PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_UPSTREAM_VERSION)
 PKG_HASH:=skip
 
 include $(INCLUDE_DIR)/package.mk

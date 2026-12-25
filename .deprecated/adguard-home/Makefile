@@ -1,8 +1,10 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=adguard-home
-PKG_VERSION:=2020-11-20
-PKG_RELEASE:=0.104.3
+PKG_SOURCE_DATE:=2020-11-20
+PKG_UPSTREAM_VERSION:=0.104.3
+PKG_VERSION:=$(subst -,.,$(PKG_SOURCE_DATE)).$(PKG_UPSTREAM_VERSION)
+PKG_RELEASE:=1
 PKG_MAINTAINER:=honwen <https://github.com/honwen>
 
 # OpenWrt ARCH: arm, aarch64, i386, x86_64, mips, mipsel
@@ -22,8 +24,8 @@ ifeq ($(ARCH),aarch64)
 endif
 
 PKG_SOURCE:=AdGuardHome_linux_$(PKG_ARCH).tar.gz
-PKG_SOURCE_URL:=https://github.com/AdguardTeam/AdGuardHome/releases/download/v$(PKG_RELEASE)/
-PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_RELEASE)
+PKG_SOURCE_URL:=https://github.com/AdguardTeam/AdGuardHome/releases/download/v$(PKG_UPSTREAM_VERSION)/
+PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_UPSTREAM_VERSION)
 PKG_HASH:=skip
 
 include $(INCLUDE_DIR)/package.mk
@@ -43,7 +45,7 @@ endef
 
 define Build/Prepare
 	gzip -dc "$(DL_DIR)/$(PKG_SOURCE)" | tar -C $(PKG_BUILD_DIR)/ -xf -
-	mv "$(DL_DIR)/$(PKG_SOURCE)" "$(DL_DIR)/$(PKG_RELEASE)_$(PKG_SOURCE)"
+	mv "$(DL_DIR)/$(PKG_SOURCE)" "$(DL_DIR)/$(PKG_UPSTREAM_VERSION)_$(PKG_SOURCE)"
 endef
 
 define Build/Compile

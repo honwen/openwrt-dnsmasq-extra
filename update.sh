@@ -23,7 +23,6 @@ set -euo pipefail
 BASE_DIR="$(cd "$(dirname "$0")" && pwd)"
 LOCK_FILE="${BASE_DIR}/.version-locks"
 GITHUB_API="https://api.github.com"
-TODAY="$(date +%Y%m%d)"
 TODAY_DASH="$(date +%Y-%m-%d)"
 
 # ─── colours ───────────────────────────────────────────────────────────────────
@@ -138,12 +137,12 @@ load_locks
 # Extract the first uncommented value of a Makefile variable.
 make_get_var() {
     local f="$1" var="$2"
-    grep -m1 "^${var}:=" "$f" 2>/dev/null | sed "s/^${var}:=//" | xargs
+    awk -F':=' -v key="$var" '$1 == key {print $2; exit}' "$f"
 }
 
 # Extract GitHub owner/repo from the Makefile.
 # Handles both:
-#   "https://github.com/AdguardTeam/dnsproxy/releases/download/v$(PKG_RELEASE)/"
+#   "https://github.com/AdguardTeam/dnsproxy/releases/download/v$(PKG_UPSTREAM_VERSION)/"
 #   "https://github.com/pymumu/smartdns.git"
 make_get_github_repo() {
     local f="$1"
@@ -196,87 +195,6 @@ make_get_source_type() {
     else
         echo "none"
     fi
-}
-
-# Determine which variable holds the upstream version by checking URL usage.
-# Returns "PKG_VERSION", "PKG_RELEASE", or "composite" (both vars in URL).
-make_get_upstream_var() {
-    local f="$1" source_type="$2"
-    local url
-
-    if [[ "$source_type" == "releases" ]]; then
-        url=$(grep -m1 '^PKG_SOURCE_URL:=' "$f" 2>/dev/null)
-        local has_ver=false has_rel=false
-        echo "$url" | grep -q '\$(PKG_VERSION)' && has_ver=true
-        echo "$url" | grep -q '\$(PKG_RELEASE)' && has_rel=true
-        if $has_ver && $has_rel; then
-            echo "composite"
-        elif $has_rel; then
-            echo "PKG_RELEASE"
-        else
-            echo "PKG_VERSION"
-        fi
-    elif [[ "$source_type" == "git" ]]; then
-        echo "PKG_RELEASE"
-    else
-        echo "PKG_VERSION"
-    fi
-}
-
-# For composite tags: reconstruct the current full version string from the
-# URL template by substituting actual PKG_VERSION and PKG_RELEASE values.
-# E.g. template "build-$(PKG_VERSION)_$(PKG_RELEASE)" with ver=20220316 rel=1022
-#      returns "build-20220316_1022"
-make_get_composite_current() {
-    local f="$1"
-    local url ver rel
-    url=$(grep -m1 '^PKG_SOURCE_URL:=' "$f" 2>/dev/null)
-    ver=$(make_get_var "$f" "PKG_VERSION")
-    rel=$(make_get_var "$f" "PKG_RELEASE")
-
-    # Extract the tag portion from the URL (after "/download/" and before the next "/")
-    local template
-    template=$(echo "$url" | sed -n 's|.*/download/\(.*\)/.*|\1|p')
-    [[ -z "$template" ]] && template=$(echo "$url" | sed -n 's|.*/download/\(.*\)|\1|p')
-
-    # Substitute variables
-    local result="$template"
-    result="${result//\$(PKG_VERSION)/$ver}"
-    result="${result//\$(PKG_RELEASE)/$rel}"
-    echo "$result"
-}
-
-# For composite tags: parse a tag into PKG_VERSION and PKG_RELEASE parts
-# using the URL template as a format string.
-# Outputs two lines: PKG_VERSION value, then PKG_RELEASE value.
-parse_composite_tag() {
-    local f="$1" tag="$2"
-    local url template
-    url=$(grep -m1 '^PKG_SOURCE_URL:=' "$f" 2>/dev/null)
-    template=$(echo "$url" | sed -n 's|.*/download/\(.*\)/.*|\1|p')
-    [[ -z "$template" ]] && template=$(echo "$url" | sed -n 's|.*/download/\(.*\)|\1|p')
-
-    # Build a sed pattern from the template to extract the two parts.
-    # Escape regex special characters in the template except the variable placeholders.
-    local pattern="$template"
-    pattern="${pattern//\$(PKG_VERSION)/__PKG_VERSION__}"
-    pattern="${pattern//\$(PKG_RELEASE)/__PKG_RELEASE__}"
-    # Escape regex metacharacters
-    pattern=$(echo "$pattern" | sed 's/[.[\*^$()+?{|]/\\&/g')
-    # Put capture groups back
-    pattern="${pattern//__PKG_VERSION__/\\(.*\\)}"
-    pattern="${pattern//__PKG_RELEASE__/\\(.*\\)}"
-
-    echo "$tag" | sed -n "s/^${pattern}$/\1/p"
-    echo "$tag" | sed -n "s/^${pattern}$/\2/p"
-}
-
-# Check if a variable's value looks like a date stamp (YYYY-MM-DD or YYYYMMDD).
-is_date_stamp() {
-    local val="$1"
-    [[ "$val" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] && return 0
-    [[ "$val" =~ ^[0-9]{8}$ ]] && return 0
-    return 1
 }
 
 # Fetch the latest stable release tag for a GitHub repo.
@@ -452,10 +370,10 @@ process_generate() {
     local gen_script="${dir}/generate.sh"
 
     local current_date
-    current_date=$(make_get_var "$mf" "PKG_VERSION")
+    current_date=$(make_get_var "$mf" "PKG_SOURCE_DATE")
 
     if [[ -z "$current_date" ]]; then
-        echo -e "  ${YELLOW}skip${NC}  ${pkg_dir} (${pkg_name}): PKG_VERSION not found"
+        echo -e "  ${YELLOW}skip${NC}  ${pkg_dir} (${pkg_name}): PKG_SOURCE_DATE not found"
         return 1
     fi
 
@@ -474,7 +392,7 @@ process_generate() {
         if $DO_UPDATE; then
             echo -e "         -> running ${gen_script}..."
             if bash "$gen_script"; then
-                echo -e "         -> ${GREEN}generate.sh completed, PKG_VERSION -> ${TODAY_DASH}${NC}"
+                echo -e "         -> ${GREEN}generate.sh completed, PKG_SOURCE_DATE -> ${TODAY_DASH}${NC}"
 
                 if $DO_COMMIT; then
                     local msg="update data: ${pkg_name} @${TODAY_DASH}"
@@ -510,7 +428,7 @@ process_makefile() {
     pkg_dir="$(basename "$dir")"
 
     # Parse Makefile
-    local pkg_name source_type upstream_var current_ver github_repo
+    local pkg_name source_type github_repo
     pkg_name=$(make_get_var "$mf" "PKG_NAME")
     source_type=$(make_get_source_type "$mf")
     github_repo=$(make_get_github_repo "$mf")
@@ -544,343 +462,131 @@ process_makefile() {
         return 1
     fi
 
-    # Determine current upstream version
-    upstream_var=$(make_get_upstream_var "$mf" "$source_type")
-    local is_composite=false
-
-    if [[ "$upstream_var" == "composite" ]]; then
-        is_composite=true
-        # For composite tags, the "current version" is the full reconstructed tag
-        current_ver=$(make_get_composite_current "$mf")
-    elif [[ "$source_type" == "releases" ]]; then
-        current_ver=$(make_get_var "$mf" "$upstream_var")
-    else
-        # For git-based packages, track the latest HEAD commit
-        current_ver=$(make_get_var "$mf" "PKG_SOURCE_VERSION")
-        # Resolve $(PKG_RELEASE) reference if present
-        if echo "$current_ver" | grep -q '\$(PKG_RELEASE)'; then
-            local rel_val
-            rel_val=$(make_get_var "$mf" "PKG_RELEASE")
-            current_ver="${current_ver//\$(PKG_RELEASE)/$rel_val}"
-        fi
-        # Fallback: if no PKG_SOURCE_VERSION, use PKG_RELEASE (may be a commit hash)
-        [[ -z "$current_ver" ]] && current_ver=$(make_get_var "$mf" "PKG_RELEASE")
-        upstream_var="PKG_SOURCE_VERSION"
-        [[ -z "$current_ver" ]] && upstream_var="PKG_RELEASE"
-    fi
-
+    local upstream revision source_date current_ver lock_ver
+    upstream=$(make_get_var "$mf" PKG_UPSTREAM_VERSION)
+    revision=$(make_get_var "$mf" PKG_SOURCE_VERSION)
+    source_date=$(make_get_var "$mf" PKG_SOURCE_DATE)
+    current_ver="$upstream"
+    [[ "$source_type" == git ]] && current_ver="$revision"
     if [[ -z "$current_ver" ]]; then
-        echo -e "  ${YELLOW}skip${NC}  ${pkg_dir} (${pkg_name}): ${upstream_var} not found"
+        echo -e "  ${RED}fail${NC}  $pkg_dir: missing upstream version or commit"
         return 1
     fi
 
-    # Check version lock (use the display version: for composites, use PKG_VERSION)
-    local lock_ver="$current_ver"
-    if $is_composite; then
-        lock_ver=$(make_get_var "$mf" "PKG_VERSION")
-    elif [[ "$source_type" == "git" ]]; then
-        # For git packages, lock by PKG_RELEASE (the human-readable version tag)
-        local rel_ver
-        rel_ver=$(make_get_var "$mf" "PKG_RELEASE")
-        [[ -n "$rel_ver" ]] && lock_ver="$rel_ver"
+    # Retain locks on release tags, Git revisions and dcompass dates.
+    lock_ver="${upstream:-$revision}"
+    if [[ "$lock_ver" == build-* ]]; then
+        lock_ver="${lock_ver#build-}"
+        lock_ver="${lock_ver%_*}"
     fi
     if is_locked "$pkg_name" "$lock_ver"; then
-        local lock_info="🔒"
-        [[ "${VERSION_LOCKS[$pkg_name]}" != "*" ]] && lock_info="🔒 @${VERSION_LOCKS[$pkg_name]}"
-        echo -e "  ${CYAN}lock${NC}  ${pkg_dir} (${pkg_name}): ${lock_ver} ${lock_info}"
+        echo -e "  ${CYAN}lock${NC}  $pkg_dir ($pkg_name): $lock_ver"
         return 3
     fi
 
-    # Determine the tag prefix hint (for non-standard tag formats)
-    local hint_prefix=""
-    if $is_composite; then
-        # For composite tags, extract the literal prefix from the URL template
-        local url
-        url=$(grep -m1 '^PKG_SOURCE_URL:=' "$mf" 2>/dev/null)
-        local template
-        template=$(echo "$url" | sed -n 's|.*/download/\(.*\)/.*|\1|p')
-        [[ -z "$template" ]] && template=$(echo "$url" | sed -n 's|.*/download/\(.*\)|\1|p')
-        # Extract the literal prefix before $(PKG_VERSION)
-        hint_prefix="${template%%\$(*}"
-    elif [[ "$source_type" == "releases" ]]; then
-        local url
-        url=$(grep -m1 '^PKG_SOURCE_URL:=' "$mf" 2>/dev/null)
-        if echo "$url" | grep -q "v\$(PKG_RELEASE)"; then
-            hint_prefix="v"
-        elif echo "$url" | grep -q "v\$(PKG_VERSION)"; then
-            hint_prefix="v"
+    local new_upstream="$upstream" new_revision="$revision" new_date="$source_date"
+    local latest_tag="" latest_ver="" cache_key
+    if [[ "$source_type" == git ]]; then
+        cache_key="$github_repo|HEAD"
+        if [[ -z "${COMMIT_CACHE[$cache_key]:-}" ]]; then
+            COMMIT_CACHE[$cache_key]=$(github_head_commit "$github_repo")
         fi
-    fi
-
-    # ── fetch latest version ──────────────────────────────────────────────
-    local latest_tag="" latest_ver=""
-
-    if [[ "$source_type" == "git" ]]; then
-        # Git-based packages: fetch latest HEAD commit
-        local cache_key="${github_repo}|HEAD"
-        local latest_commit
-        if [[ -n "${COMMIT_CACHE[$cache_key]:-}" ]]; then
-            latest_commit="${COMMIT_CACHE[$cache_key]}"
-        else
-            latest_commit=$(github_head_commit "$github_repo")
-            COMMIT_CACHE[$cache_key]="$latest_commit"
-        fi
-
-        if [[ -z "$latest_commit" ]]; then
-            echo -e "  ${RED}fail${NC}  ${pkg_dir} (${pkg_name}): unable to fetch HEAD commit from ${github_repo}"
+        new_revision="${COMMIT_CACHE[$cache_key]}"
+        if [[ ! "$new_revision" =~ ^[0-9a-f]{40}$ ]]; then
+            echo -e "  ${RED}fail${NC}  $pkg_dir: missing HEAD for $github_repo"
             return 1
         fi
-
-        latest_ver="$latest_commit"
-
-        # If PKG_RELEASE holds an upstream tag (not a commit hash), resolve the
-        # tag pointing at the tracked commit so PKG_RELEASE can be synced too
-        # (e.g. smartdns: Release48.3 -> Release48.4 on the same commit).
-        local pkg_rel latest_rel_tag=""
-        pkg_rel=$(make_get_var "$mf" "PKG_RELEASE")
-        if [[ -n "$pkg_rel" ]] && [[ ! "$pkg_rel" =~ ^[0-9a-f]{7,40}$ ]]; then
-            latest_rel_tag=$(github_tag_at_commit "$github_repo" "$latest_commit" "${pkg_rel%%[0-9]*}")
+        latest_ver="$new_revision"
+        # SmartDNS tracks a release label as well as a Git commit.
+        if [[ -n "$upstream" ]]; then
+            latest_tag=$(github_tag_at_commit "$github_repo" "$new_revision" "${upstream%%[0-9]*}")
+            if [[ -n "$latest_tag" ]]; then
+                [[ "$latest_tag" =~ ^Release[0-9]+(\.[0-9]+)*(-RC[0-9]+)?$ ]] || {
+                    echo -e "  ${RED}fail${NC}  $pkg_dir: unsupported release $latest_tag"
+                    return 1
+                }
+                new_upstream="$latest_tag"
+            fi
         fi
-
-        # The PKG_VERSION date stamp tracks the upstream commit date
-        local cur_pkg_ver latest_commit_date=""
-        cur_pkg_ver=$(make_get_var "$mf" "PKG_VERSION")
-        if is_date_stamp "$cur_pkg_ver"; then
-            latest_commit_date=$(github_commit_date "$github_repo" "$latest_commit")
-        fi
-
-        # Compare commit hashes directly (string comparison)
-        if [[ "$current_ver" != "$latest_ver" ]]; then
-            local display_cur="${current_ver:0:10}"
-            local display_new="${latest_ver:0:10}"
-            local rel_disp=""
-            [[ -n "$latest_rel_tag" && "$latest_rel_tag" != "$pkg_rel" ]] && rel_disp=" -> ${latest_rel_tag}"
-            echo -e "  ${GREEN}UPDATE${NC} ${pkg_dir} (${pkg_name}): ${display_cur}... -> ${BOLD}${display_new}...${NC}  [${github_repo}#${pkg_rel}${rel_disp}]"
-
-            if $DO_UPDATE; then
-                apply_update "$dir" "$mf" "$source_type" "PKG_SOURCE_VERSION" \
-                    "$current_ver" "$latest_ver" "$latest_tag" "$pkg_name" "$github_repo" "false" "$latest_rel_tag" "$latest_commit_date"
-            fi
-            return 2
-        else
-            # Commit unchanged: sync tag (PKG_RELEASE) / date (PKG_VERSION) if stale
-            local reason=""
-            if [[ -n "$latest_rel_tag" && "$latest_rel_tag" != "$pkg_rel" ]]; then
-                reason="tag ${pkg_rel} -> ${latest_rel_tag}"
-            fi
-            if [[ -n "$latest_commit_date" && "$latest_commit_date" != "$cur_pkg_ver" ]]; then
-                reason="${reason:+$reason, }date ${cur_pkg_ver} -> ${latest_commit_date}"
-            fi
-            if [[ -z "$reason" ]]; then
-                echo -e "  ok     ${pkg_dir} (${pkg_name}): ${current_ver:0:10}...  [${github_repo}#${pkg_rel}]"
-                return 0
-            fi
-            echo -e "  ${GREEN}UPDATE${NC} ${pkg_dir} (${pkg_name}): ${reason}  [${github_repo} @ ${current_ver:0:10}]"
-
-            if $DO_UPDATE; then
-                apply_update "$dir" "$mf" "$source_type" "PKG_SOURCE_VERSION" \
-                    "$current_ver" "$latest_ver" "$latest_tag" "$pkg_name" "$github_repo" "false" "$latest_rel_tag" "$latest_commit_date"
-            fi
-            return 2
+        if [[ -n "$source_date" ]]; then
+            new_date=$(github_commit_date "$github_repo" "$new_revision")
+            [[ "$new_revision" != "$revision" ]] && new_date="${new_date:-$TODAY_DASH}"
         fi
     else
-        # Releases-based / composite: fetch latest tag
-        # Restrict candidates to the current version's tag shape (e.g. vYYYY.MMDD)
-        local hint_shape
-        hint_shape=$(version_shape_re "$current_ver")
-        local cache_key="${github_repo}|${hint_prefix}|${hint_shape}"
-        if [[ -n "${TAG_CACHE[$cache_key]:-}" ]]; then
-            latest_tag="${TAG_CACHE[$cache_key]}"
-        else
-            latest_tag=$(github_latest_tag "$github_repo" "$hint_prefix" "$hint_shape")
-            TAG_CACHE[$cache_key]="$latest_tag"
+        local hint_shape hint_prefix="v" tag_commit
+        [[ "$upstream" == build-* ]] && hint_prefix="build-"
+        hint_shape=$(version_shape_re "$upstream")
+        cache_key="$github_repo|$hint_prefix|$hint_shape"
+        if [[ -z "${TAG_CACHE[$cache_key]:-}" ]]; then
+            TAG_CACHE[$cache_key]=$(github_latest_tag "$github_repo" "$hint_prefix" "$hint_shape")
         fi
-
-        if [[ -z "$latest_tag" ]]; then
-            echo -e "  ${RED}fail${NC}  ${pkg_dir} (${pkg_name}): unable to fetch latest tag from ${github_repo}"
+        latest_tag="${TAG_CACHE[$cache_key]}"
+        latest_ver=$(strip_version_prefix "$latest_tag")
+        if [[ "$upstream" == build-* ]]; then
+            [[ "$latest_tag" =~ ^build-[0-9]+_[0-9]+$ ]] || {
+                echo -e "  ${RED}fail${NC}  $pkg_dir: invalid build tag $latest_tag"
+                return 1
+            }
+        elif [[ ! "$latest_ver" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
+            echo -e "  ${RED}fail${NC}  $pkg_dir: invalid release tag $latest_tag"
             return 1
         fi
-
-        if $is_composite; then
-            latest_ver="$latest_tag"
-        else
-            latest_ver=$(strip_version_prefix "$latest_tag")
-        fi
-
-        # Resolve the tag's commit date — it drives the date-stamp variable
-        # (non-composite only; composite versions come from the tag itself)
-        local rel_date_var="" rel_date_cur="" latest_tag_date=""
-        if ! $is_composite; then
-            if [[ "$upstream_var" == "PKG_VERSION" ]]; then rel_date_var="PKG_RELEASE"; else rel_date_var="PKG_VERSION"; fi
-            rel_date_cur=$(make_get_var "$mf" "$rel_date_var")
-            if is_date_stamp "$rel_date_cur"; then
-                local tag_commit
+        local current
+        current=$(strip_version_prefix "$upstream")
+        if version_lt "$current" "$latest_ver"; then
+            new_upstream="$latest_ver"
+            [[ "$upstream" == v* ]] && new_upstream="$latest_tag"
+            # An asset with @<commit> must use the new tag's commit.
+            if [[ -n "$revision" ]]; then
                 tag_commit=$(github_tag_commit "$github_repo" "$latest_tag")
-                [[ -n "$tag_commit" ]] && latest_tag_date=$(github_commit_date "$github_repo" "$tag_commit")
-            fi
-        fi
-
-        # Compare prefix-normalized versions: the current value may carry a
-        # 'v' prefix while latest_ver is stripped (e.g. aiodns v2025.1121)
-        local cmp_cur
-        cmp_cur=$(strip_version_prefix "$current_ver")
-
-        if version_lt "$cmp_cur" "$latest_ver"; then
-            local display_cur="$current_ver"
-            $is_composite && display_cur="$(make_get_var "$mf" PKG_VERSION)/$(make_get_var "$mf" PKG_RELEASE)"
-            local display_new="$latest_ver"
-            [[ "$current_ver" =~ ^[vV][0-9] ]] && display_new="$latest_tag"
-            echo -e "  ${GREEN}UPDATE${NC} ${pkg_dir} (${pkg_name}): ${display_cur} -> ${BOLD}${display_new}${NC}  [${github_repo}]"
-
-            if $DO_UPDATE; then
-                apply_update "$dir" "$mf" "$source_type" "$upstream_var" \
-                    "$current_ver" "$latest_ver" "$latest_tag" "$pkg_name" "$github_repo" "$is_composite" "" "$latest_tag_date"
-            fi
-            return 2
-        fi
-
-        # Version current: sync the date-stamp var with the tag's commit date
-        if [[ -n "$latest_tag_date" && -n "$rel_date_cur" ]]; then
-            local want_date="$latest_tag_date"
-            [[ "$rel_date_cur" =~ ^[0-9]{8}$ ]] && want_date="${latest_tag_date//-/}"
-            if [[ "$rel_date_cur" != "$want_date" ]]; then
-                echo -e "  ${GREEN}UPDATE${NC} ${pkg_dir} (${pkg_name}): date ${rel_date_cur} -> ${BOLD}${want_date}${NC}  [${github_repo} @ ${latest_ver}]"
-                if $DO_UPDATE; then
-                    apply_update "$dir" "$mf" "$source_type" "$upstream_var" \
-                        "$current_ver" "$current_ver" "$latest_tag" "$pkg_name" "$github_repo" "$is_composite" "" "$latest_tag_date"
+                if [[ ! "$tag_commit" =~ ^[0-9a-f]{40}$ ]]; then
+                    echo -e "  ${RED}fail${NC}  $pkg_dir: cannot resolve $latest_tag"
+                    return 1
                 fi
-                return 2
+                new_revision="${tag_commit:0:${#revision}}"
             fi
         fi
+        # Never take a date from an older release.
+        if [[ -n "$source_date" && "$(strip_version_prefix "$new_upstream")" == "$latest_ver" ]]; then
+            tag_commit=$(github_tag_commit "$github_repo" "$latest_tag")
+            new_date=""
+            [[ -n "$tag_commit" ]] && new_date=$(github_commit_date "$github_repo" "$tag_commit")
+            [[ "$new_upstream" != "$upstream" ]] && new_date="${new_date:-$TODAY_DASH}"
+        fi
+        latest_ver="$new_upstream"
+    fi
 
-        echo -e "  ok     ${pkg_dir} (${pkg_name}): ${current_ver}  [${github_repo}]"
+    new_date="${new_date:-$source_date}"
+    if [[ -n "$new_date" && ! "$new_date" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+        echo -e "  ${RED}fail${NC}  $pkg_dir: invalid source date $new_date"
+        return 1
+    fi
+    if [[ "$new_upstream" == "$upstream" && "$new_revision" == "$revision" && "$new_date" == "$source_date" ]]; then
+        echo -e "  ok     $pkg_dir ($pkg_name): $current_ver  [$github_repo]"
         return 0
     fi
-}
 
-# ─── apply update to Makefile ──────────────────────────────────────────────────
-apply_update() {
-    local dir="$1" mf="$2" source_type="$3" upstream_var="$4"
-    local old_ver="$5" new_ver="$6" new_tag="$7"
-    local pkg_name="$8" github_repo="$9" is_composite="${10:-false}"
-    local rel_tag="${11:-}" new_date="${12:-}"
+    echo -e "  ${GREEN}UPDATE${NC} $pkg_dir ($pkg_name): $current_ver -> $latest_ver  [$github_repo]"
+    [[ "$new_upstream" == "$upstream" ]] || echo "         tag: $upstream -> $new_upstream"
+    [[ "$new_date" == "$source_date" ]] || echo "         date: $source_date -> $new_date"
+    $DO_UPDATE || return 2
 
-    local extra_info=""
-
-    if $is_composite; then
-        # ── composite tag (both PKG_VERSION and PKG_RELEASE in URL) ──────
-        local new_pkg_ver new_pkg_rel
-        new_pkg_ver=$(parse_composite_tag "$mf" "$new_tag" | head -1)
-        new_pkg_rel=$(parse_composite_tag "$mf" "$new_tag" | tail -1)
-
-        if [[ -n "$new_pkg_ver" ]] && [[ -n "$new_pkg_rel" ]]; then
-            sed -i "s/^\(PKG_VERSION:=\).*/\1${new_pkg_ver}/" "$mf"
-            sed -i "s/^\(PKG_RELEASE:=\).*/\1${new_pkg_rel}/" "$mf"
-            extra_info="PKG_VERSION -> ${new_pkg_ver}, PKG_RELEASE -> ${new_pkg_rel}"
-        else
-            echo -e "         -> ${RED}failed to parse composite tag: ${new_tag}${NC}"
-            return 1
-        fi
-
-    elif [[ "$source_type" == "releases" ]]; then
-        # ── standard releases-based packages ──────────────────────────────
-        # Preserve a 'v' prefix if the current value carries one (e.g. aiodns)
-        local write_ver="$new_ver"
-        [[ "$old_ver" =~ ^[vV][0-9] ]] && write_ver="$new_tag"
-        sed -i "s/^\(${upstream_var}:=\).*/\1${write_ver}/" "$mf"
-        new_ver="$write_ver"
-
-        # Sync the "other" variable:
-        #  - date stamp  -> the tag's commit date (fallback: today)
-        #  - commit hash -> the tag's commit hash, same length (e.g. aiodns asset suffix)
-        local other_var other_old
-        if [[ "$upstream_var" == "PKG_VERSION" ]]; then other_var="PKG_RELEASE"; else other_var="PKG_VERSION"; fi
-        other_old=$(make_get_var "$mf" "$other_var")
-        if is_date_stamp "$other_old"; then
-            local stamp="$new_date"
-            if [[ "$other_old" =~ ^[0-9]{8}$ ]]; then
-                stamp="${stamp//-/}"
-                stamp="${stamp:-$TODAY}"
-            else
-                stamp="${stamp:-$TODAY_DASH}"
-            fi
-            if [[ "$stamp" != "$other_old" ]]; then
-                sed -i "s/^\(${other_var}:=\).*/\1${stamp}/" "$mf"
-                extra_info="${extra_info}, ${other_var} -> ${stamp}"
-            fi
-        elif [[ "$other_old" =~ ^[0-9a-f]{7,12}$ ]]; then
-            local new_commit new_hash
-            new_commit=$(github_tag_commit "$github_repo" "$new_tag")
-            if [[ -n "$new_commit" ]]; then
-                new_hash="${new_commit:0:${#other_old}}"
-                if [[ "$new_hash" != "$other_old" ]]; then
-                    sed -i "s/^\(${other_var}:=\).*/\1${new_hash}/" "$mf"
-                    extra_info="${extra_info}, ${other_var} -> ${new_hash}"
-                fi
-            fi
-        fi
-
-    elif [[ "$source_type" == "git" ]]; then
-        # ── git-based packages: update to latest HEAD commit ─────────────
-        # Check if PKG_SOURCE_VERSION references $(PKG_RELEASE)
-        local sv_val
-        sv_val=$(make_get_var "$mf" "PKG_SOURCE_VERSION")
-        if echo "$sv_val" | grep -q '\$(PKG_RELEASE)'; then
-            # PKG_SOURCE_VERSION points to PKG_RELEASE; update PKG_RELEASE instead
-            sed -i "s/^\(PKG_RELEASE:=\).*/\1${new_ver}/" "$mf"
-            extra_info="PKG_RELEASE -> ${new_ver:0:10}..."
-        elif grep -qm1 '^PKG_SOURCE_VERSION:=' "$mf" 2>/dev/null; then
-            # Direct PKG_SOURCE_VERSION; update it (skip if unchanged — tag-only sync)
-            if [[ "$sv_val" != "$new_ver" ]]; then
-                sed -i "s/^\(PKG_SOURCE_VERSION:=\).*/\1${new_ver}/" "$mf"
-                extra_info="PKG_SOURCE_VERSION -> ${new_ver:0:10}..."
-            fi
-        fi
-
-        # Sync tag-like PKG_RELEASE with the tag pointing at the tracked commit
-        if [[ -n "$rel_tag" ]]; then
-            local cur_rel
-            cur_rel=$(make_get_var "$mf" "PKG_RELEASE")
-            if [[ -n "$cur_rel" ]] && [[ "$rel_tag" != "$cur_rel" ]]; then
-                sed -i "s/^\(PKG_RELEASE:=\).*/\1${rel_tag}/" "$mf"
-                extra_info="${extra_info}, PKG_RELEASE -> ${rel_tag}"
-            fi
-        fi
-
-        # Update date stamp in PKG_VERSION (tracks the upstream commit date)
-        if grep -qm1 '^PKG_VERSION:=' "$mf" 2>/dev/null; then
-            local cur_date_var
-            cur_date_var=$(make_get_var "$mf" "PKG_VERSION")
-            if is_date_stamp "$cur_date_var"; then
-                local stamp="${new_date:-$TODAY_DASH}"
-                if [[ "$stamp" != "$cur_date_var" ]]; then
-                    sed -i "s/^\(PKG_VERSION:=\).*/\1${stamp}/" "$mf"
-                    extra_info="${extra_info}, PKG_VERSION -> ${stamp}"
-                fi
-            fi
-        fi
-
-        # Keep PKG_RELEASE unchanged for non-reference case (release tag)
-    fi
-
-    if [[ "$old_ver" == "$new_ver" ]]; then
-        echo -e "         -> synced${extra_info#,}"
-    else
-        echo -e "         -> updated ${upstream_var} to ${new_ver}${extra_info}"
-    fi
+    sed -i -e "s/^PKG_UPSTREAM_VERSION:=.*/PKG_UPSTREAM_VERSION:=$new_upstream/" \
+           -e "s/^PKG_SOURCE_VERSION:=.*/PKG_SOURCE_VERSION:=$new_revision/" \
+           -e "s/^PKG_SOURCE_DATE:=.*/PKG_SOURCE_DATE:=$new_date/" "$mf" || return 1
 
     if $DO_COMMIT; then
-        local msg="bump ${pkg_name} ${old_ver:0:10} -> ${new_ver:0:10}"
-        if [[ "$old_ver" == "$new_ver" ]]; then
-            msg="bump ${pkg_name}${extra_info:+:${extra_info#,}} (sync)"
+        local msg="bump $pkg_name ${current_ver:0:10} -> ${latest_ver:0:10}"
+        if [[ "$current_ver" == "$latest_ver" ]]; then
+            msg="sync $pkg_name $new_upstream $new_date"
         fi
         git -C "$BASE_DIR" add "${dir}/Makefile"
         if git -C "$BASE_DIR" diff --cached --quiet; then
             echo -e "         -> ${YELLOW}no changes to commit${NC}"
         else
-            local source_ref="Source: https://github.com/${github_repo}/releases/tag/${new_tag}"
+            local source_ref="Source: https://github.com/${github_repo}/releases/tag/${latest_tag}"
             if [[ "$source_type" == "git" ]]; then
-                source_ref="Source: https://github.com/${github_repo}/commit/${new_ver}"
+                source_ref="Source: https://github.com/${github_repo}/commit/${latest_ver}"
             fi
             git -C "$BASE_DIR" commit -m "${msg}" \
                 -m "${source_ref}" \
@@ -889,6 +595,7 @@ apply_update() {
             echo -e "         -> ${GREEN}committed: ${msg}${NC}"
         fi
     fi
+    return 2
 }
 
 # ─── main ──────────────────────────────────────────────────────────────────────
@@ -941,8 +648,8 @@ main() {
     done
 
     # Sort each group for consistent output
-    readarray -t regular_dirs < <(printf '%s\n' "${regular_dirs[@]}" | sort)
-    readarray -t generate_dirs < <(printf '%s\n' "${generate_dirs[@]}" | sort)
+    ((${#regular_dirs[@]} == 0)) || readarray -t regular_dirs < <(printf '%s\n' "${regular_dirs[@]}" | sort)
+    ((${#generate_dirs[@]} == 0)) || readarray -t generate_dirs < <(printf '%s\n' "${generate_dirs[@]}" | sort)
 
     local total=0 skipped=0 updates=0 locked=0
     for d in "${regular_dirs[@]}" "${generate_dirs[@]}"; do

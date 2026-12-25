@@ -24,7 +24,7 @@ curl_githubusercontent() {
 		curl -skSL --speed-limit 100000 --speed-time 10 "$(echo https://${url} | sed 's+raw.githubusercontent.com+jsd.proxy.aks.moe/gh+g')"
 }
 
-sed "s+PKG_VERSION:=.*+PKG_VERSION:=${_date}+g" -i $_path/Makefile
+sed -i "s/^PKG_SOURCE_DATE:=.*/PKG_SOURCE_DATE:=${_date}/" "$_path/Makefile"
 echo "# Generated At ${_date}"
 
 cd $_path/files/data
