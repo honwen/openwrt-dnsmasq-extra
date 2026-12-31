@@ -24,16 +24,32 @@ curl_githubusercontent() {
 		curl -skSL --speed-limit 100000 --speed-time 10 "$(echo https://${url} | sed 's+raw.githubusercontent.com+jsd.proxy.aks.moe/gh+g')"
 }
 
-sed "s+PKG_VERSION:=.*+PKG_VERSION:=${_date}+g" -i $_path/Makefile
-echo "# Generated At ${_date}"
+normalize_tldn() {
+	local label='\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?'
+	# 上游 YAML 使用单双引号，历史列表也可能残留尾引号。
+	LC_ALL=C sed -nE \
+		-e "s/^[[:space:]]*-[[:space:]]*(['\"]?)\\+($label)\\1[[:space:]]*$/\\2/" \
+		-e "s/^($label)['\"]?[[:space:]]*$/\\1/p" "$@"
+}
 
 cd $_path/files/data
 # -------------------- tldn --------------------
 echo >&2 "# tldn"
-curl_githubusercontent https://raw.githubusercontent.com/Loyalsoldier/clash-rules/release/tld-not-cn.txt |
-	sed "s|.*+||g; s+'$++g" | grep -e '^\.' >>tldn
-sort -u tldn -o tldn
+(
+	set -o pipefail
+	tldn_upstream=$(curl_githubusercontent https://raw.githubusercontent.com/Loyalsoldier/clash-rules/release/tld-not-cn.txt | normalize_tldn)
+	if [ -z "$tldn_upstream" ]; then
+		echo >&2 "# tldn: 上游列表没有有效的顶级域名"
+		exit 1
+	fi
+	trap 'rm -f tldn.new' EXIT
+	printf '%s\n' "$tldn_upstream" | normalize_tldn tldn - | LC_ALL=C sort -u >tldn.new
+	mv -f tldn.new tldn
+)
 # -------------------- tldn --------------------
+
+sed -i "s/^PKG_SOURCE_DATE:=.*/PKG_SOURCE_DATE:=${_date}/" "$_path/Makefile"
+echo "# Generated At ${_date}"
 
 # ------------------ chnroute ------------------
 echo >&2 "# chnroute.txt"
@@ -81,6 +97,7 @@ time cidr-merger <<-EOF >chnroute.txt.new
 
 	141.98.197.0/24
 	154.21.192.0/20
+	204.200.0.0/14
 	70.39.176.0/21
 	38.244.0.0/18
 

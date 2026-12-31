@@ -7,6 +7,7 @@ EXTRA_COMMANDS="healthcheck"
 
 CRON_FILE=/etc/crontabs/root
 LOG_DIR=/var/log/$NAME
+HOTPLUG_FILE="/etc/hotplug.d/iface/${START}-${NAME}"
 
 uci_get_by_type() {
 	local ret=$(uci get $NAME.@$1[0].$2 2>/dev/null)
@@ -78,7 +79,7 @@ start_service() {
 		rr-ttl-reply-max 600
 		expand-ptr-from-address yes
 		response-mode $(uci_get_by_type $NAME response_mode)
-		speed-check-mode $(uci_get_by_type $NAME speed_check_mode)
+		speed-check-mode $(uci_get_by_type $NAME speed_check_mode ping)
 		$(
 			for it in $(uci_get_by_type $NAME extra_rules | sed "s+ +_+g; s+'_'+ +g; s+'++g"); do
 				echo "domain-rules $it" | sed 's+_+ +g'
@@ -156,7 +157,7 @@ start_service() {
 			rr-ttl-reply-max 120
 			expand-ptr-from-address yes
 			response-mode $(uci_get_by_type $NAME response_mode)
-			speed-check-mode $(uci_get_by_type $NAME speed_check_mode)
+			speed-check-mode $(uci_get_by_type $NAME speed_check_mode ping)
 			$(
 				for it in $(uci_get_by_type $NAME extra_rules | sed "s+ +_+g; s+'_'+ +g; s+'++g"); do
 					echo "domain-rules $it" | sed 's+_+ +g'
@@ -268,8 +269,9 @@ start_service() {
 }
 
 stop_service() {
+	rm -f "$HOTPLUG_FILE"
 	del_cron
-	rm -f "/var/etc/${NAME}*.conf" "/etc/hotplug.d/iface/*${NAME}*"
+	rm -f "/var/etc/${NAME}.conf" "/var/etc/${NAME}_cn.conf"
 }
 
 add_cron() {
@@ -286,7 +288,7 @@ del_cron() {
 }
 
 add_hotplug() {
-	cat <<EOF >"/etc/hotplug.d/iface/${START}-${NAME}"
+	cat <<EOF >"$HOTPLUG_FILE"
 #!/bin/sh /etc/rc.common
 
 [ "V\$ACTION" = "Vifup" ] || exit 0
@@ -297,7 +299,7 @@ logger -t hotplug smartdns-reload
 
 exit $?
 EOF
-	chmod a+x "/etc/hotplug.d/iface/${START}-${NAME}"
+	chmod a+x "$HOTPLUG_FILE"
 }
 
 healthcheck() {

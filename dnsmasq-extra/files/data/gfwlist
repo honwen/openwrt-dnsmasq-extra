@@ -141,7 +141,6 @@ cookiechoices.org
 coova.com
 coova.net
 coova.org
-crashlytics.com
 crossmediapanel.com
 crr.com
 cs4hs.com
@@ -448,6 +447,7 @@ googlefiber.com
 googlefiber.net
 googlefinland.com
 googleflights-cn.net
+googlegroups.com
 googlemail.com
 googlemaps.com
 googleoptimize-cn.com
@@ -547,7 +547,6 @@ picasaweb.org
 picnik.com
 pittpatt.com
 pixate.com
-pki.goog
 postini.com
 privacysandbox.com
 prod-controlbe.floonet.goog
@@ -643,6 +642,7 @@ xn--ngstr-lra8j.com
 xn--p8j9a0d9c9a.xn--q9jyb4c
 xplr.co
 youtu.be
+youtube-3rd-party.com
 youtube-nocookie.com
 youtube.ae
 youtube.al
@@ -667,11 +667,16 @@ youtube.co.hu
 youtube.co.id
 youtube.co.il
 youtube.co.in
+youtube.co.it
 youtube.co.jp
 youtube.co.ke
 youtube.co.kr
 youtube.co.ma
+youtube.co.me
+youtube.co.ni
+youtube.co.nl
 youtube.co.nz
+youtube.co.rs
 youtube.co.th
 youtube.co.tz
 youtube.co.ug
@@ -689,6 +694,7 @@ youtube.com.bo
 youtube.com.br
 youtube.com.by
 youtube.com.co
+youtube.com.cy
 youtube.com.do
 youtube.com.ec
 youtube.com.ee
@@ -702,6 +708,7 @@ youtube.com.hn
 youtube.com.hr
 youtube.com.jm
 youtube.com.jo
+youtube.com.kh
 youtube.com.kw
 youtube.com.lb
 youtube.com.lv
@@ -734,6 +741,7 @@ youtube.cr
 youtube.cz
 youtube.de
 youtube.dk
+youtube.ec
 youtube.ee
 youtube.es
 youtube.fi
@@ -742,8 +750,10 @@ youtube.ge
 youtube.gr
 youtube.gt
 youtube.hk
+youtube.hn
 youtube.hr
 youtube.hu
+youtube.id
 youtube.ie
 youtube.in
 youtube.iq
@@ -754,6 +764,7 @@ youtube.jp
 youtube.kr
 youtube.kz
 youtube.la
+youtube.li
 youtube.lk
 youtube.lt
 youtube.lu
@@ -795,6 +806,7 @@ youtube.ua
 youtube.ug
 youtube.uy
 youtube.vn
+youtubebrandcast.com
 youtubeeducation.com
 youtubefanfest.com
 youtubegaming.com
@@ -806,6 +818,8 @@ youtubego.id
 youtubego.in
 youtubekids.com
 youtubemobilesupport.com
+youtubemusic.com
+youtubetv.com
 yt.be
 ytimg.com
 zukunftswerkstatt.de
@@ -2981,6 +2995,7 @@ hentaichan.live
 vrcdn.live
 gateio.live
 n3ro.live
+vo.live
 hkmap.live
 xhapp.live
 tig-ol-bitties.live
@@ -3093,6 +3108,7 @@ mirrormedia.mg
 intel.mg
 apple.com.mg
 storm.mg
+arhivach.ng
 intel.ng
 dell.ng
 visa.com.ng
@@ -3164,6 +3180,7 @@ fury.blog
 bg-call-donation-alpha.goog
 translate.goog
 syndicatedsearch.goog
+pki.goog
 cloud.cupronickel.goog
 bg-call-donation.goog
 simtransfer.goog
@@ -3230,6 +3247,7 @@ minghui-a.org
 uyghuraa.org
 e-cba.org
 javakiba.org
+thaipublica.org
 mykomica.org
 biblesforamerica.org
 prosperousamerica.org
@@ -4068,6 +4086,7 @@ uscnpm.org
 lupm.org
 archlinuxarm.org
 islamicpluralism.org
+mobilism.org
 victimsofcommunism.org
 globalmuseumoncommunism.org
 lsm.org
@@ -4197,6 +4216,7 @@ nikefoundation.org
 oraclefoundation.org
 gerefoundation.org
 cardinalkungfoundation.org
+openaifoundation.org
 rolfoundation.org
 sylfoundation.org
 osmfoundation.org
@@ -5522,6 +5542,7 @@ zeibit.ai
 ukit.ai
 forefront.ai
 zklighter.elliot.ai
+kaigpt.ai
 openart.ai
 lovart.ai
 hakaru.ai
@@ -6141,6 +6162,7 @@ qqbs.work
 xbooks.work
 godns.work
 mlzs.work
+router.bt.ouinet.work
 mk.shrimpia.network
 hysteria.network
 test-ipv6.epic.network
@@ -6475,6 +6497,7 @@ kinmen.travel
 ozon.travel
 yandex.travel
 z-lib.gl
+welib.gl
 annas-archive.gl
 intel.gl
 yahoo.gl
@@ -8159,6 +8182,7 @@ nudevista.com
 fssta.com
 tuta.com
 seehua.com
+i-meihua.com
 acgnmanhua.com
 xiezhua.com
 foxdoua.com
@@ -9011,6 +9035,7 @@ realclearworld.com
 letsmoveforabetterworld.com
 nikebetterworld.com
 sarennasworld.com
+thaipbsworld.com
 hotladsworld.com
 desiraesworld.com
 delltechnologiesworld.com
@@ -9865,6 +9890,7 @@ heroku-charge.com
 herokucharge.com
 geraldoatlarge.com
 visadigitalconcierge.com
+openaimerge.com
 theverge.com
 larsgeorge.com
 sourceforge.com
@@ -11240,6 +11266,7 @@ hkacg.com
 vikacg.com
 wnacg.com
 kpacg.com
+itsacg.com
 foxdcg.com
 ws-tcg.com
 iddddg.com
@@ -12181,6 +12208,7 @@ skykiwi.com
 faketaxi.com
 wuerkaixi.com
 plixi.com
+coderxi.com
 wanuxi.com
 hdmayi.com
 mayimayi.com
@@ -12986,6 +13014,7 @@ intel.com
 exploreintel.com
 researchintel.com
 poweredbyintel.com
+stel.com
 kobe-pastel.com
 foxtel.com
 autodesktravel.com
@@ -13443,6 +13472,7 @@ windowsuem.com
 nuuvem.com
 cnbcfm.com
 wfm.com
+tmgm.com
 hm.com
 ysaim.com
 autodesk360bim.com
@@ -16147,6 +16177,7 @@ swisssigner.com
 instagainer.com
 niketrainer.com
 getliner.com
+thaiexaminer.com
 raggedbanner.com
 pornoscanner.com
 david-laserscanner.com
@@ -16299,6 +16330,7 @@ ads-twitter.com
 financetwitter.com
 turbotwitter.com
 simbolostwitter.com
+teamorouter.com
 fqrouter.com
 applecomputer.com
 imac-applecomputer.com
@@ -16436,6 +16468,7 @@ disneyjunior.com
 hpdreamcolor.com
 beatspillnewcolor.com
 sexodeamor.com
+news.livedoor.com
 asiangirlsnextdoor.com
 lolespor.com
 blackmonsterterror.com
@@ -16628,6 +16661,7 @@ cciernslabs.com
 hwslabs.com
 intuitlabs.com
 redhotlabs.com
+waifulabs.com
 rbxlabs.com
 robloxlabs.com
 fastlylabs.com
@@ -16756,6 +16790,7 @@ cortanaanalytics.com
 trustedanalytics.com
 achievementanalytics.com
 pixanalytics.com
+crashlytics.com
 geolytics.com
 oss-ap-south-1.aliyuncs.com
 oss-eu-central-1.aliyuncs.com
@@ -17254,6 +17289,7 @@ techtimes.com
 epochtimes.com
 theepochtimes.com
 persianepochtimes.com
+chiangraitimes.com
 taipeitimes.com
 duoweitimes.com
 newyorktimes.com
@@ -17597,6 +17633,7 @@ bluestacks.com
 chicksonblackdicks.com
 arabianchicks.com
 submityourflicks.com
+newspicks.com
 rbmavericks.com
 gtricks.com
 roadblocks.com
@@ -18224,7 +18261,6 @@ awsapps.com
 milsurps.com
 googlemashups.com
 groups.com
-googlegroups.com
 facebookgroups.com
 thekarups.com
 zohomeetups.com
@@ -18555,6 +18591,7 @@ breakingtweets.com
 onlytweets.com
 nikegadgets.com
 realclearmarkets.com
+vtmarkets.com
 beats4outlets.com
 beatsfactoroutlets.com
 dremonsterbeatsoutlets.com
@@ -18911,12 +18948,14 @@ microsoftnews.com
 detroitnews.com
 baltnews.com
 de-rtnews.com
+smartnews.com
 hkcourtnews.com
 rurtnews.com
 ajunews.com
 rtrunews.com
 hkatvnews.com
 dwnews.com
+slownews.com
 nownews.com
 timesnownews.com
 foxnews.com
@@ -19412,6 +19451,7 @@ kakaoent.com
 msoopent.com
 tracker.openwebtorrent.com
 open.ftorrent.com
+dht.ftorrent.com
 bittorrent.com
 router.utorrent.com
 ijavtorrent.com
@@ -19530,6 +19570,7 @@ thevivekspot.com
 scriptspot.com
 javxspot.com
 theintercept.com
+searchgpt.com
 nanyangpt.com
 chatgpt.com
 flowgpt.com
@@ -19644,6 +19685,7 @@ runewsrt.com
 yshurt.com
 st.com
 85st.com
+j-cast.com
 acast.com
 lsmwebcast.com
 sptvbroadcast.com
@@ -20114,6 +20156,7 @@ nbcumv.com
 82mvmv.com
 59mvmv.com
 91pornv.com
+nudeov.com
 bgov.com
 adobegov.com
 zoomgov.com
@@ -20374,6 +20417,7 @@ cosfans-tw.com
 office365tw.com
 subhdtw.com
 votetw.com
+anntw.com
 mesotw.com
 vmwxw.com
 ozxw.com
@@ -21325,6 +21369,7 @@ spiritofecstasy.com
 twicsy.com
 jigsy.com
 pornoisy.com
+gunosy.com
 bargipsy.com
 topsy.com
 vipissy.com
@@ -21349,6 +21394,7 @@ jdwsy.com
 facebooksafety.com
 getsafety.com
 tibetsociety.com
+nifty.com
 naughty.com
 igetnaughty.com
 zibacity.com
@@ -21531,6 +21577,7 @@ apkplz.com
 bandgirlz.com
 megacamz.com
 fetishdreamz.com
+qgcmz.com
 52kmz.com
 pornmz.com
 beatsbydreonlinesale-nz.com
@@ -21558,6 +21605,7 @@ djorz.com
 myrz.com
 sexybabesz.com
 facebooksz.com
+xn--tiq30f9x7a5ym3tz.com
 wowsblitz.com
 wotblitz.com
 mybabehotz.com
@@ -22903,6 +22951,7 @@ beget.pro
 payget.pro
 pixnet.pro
 xhot.pro
+buygpt.pro
 cutout.pro
 18av.pro
 tubev.pro
@@ -23074,6 +23123,7 @@ duga.jp
 sex-douga.jp
 conoha.jp
 appmedia.jp
+jbpress.ismedia.jp
 nvidia.jp
 cosplayeromania.jp
 honnaka.jp
@@ -23127,6 +23177,7 @@ ntp-tk02.ocn.ad.jp
 bmw-motorrad.jp
 nhkworld.jp
 nhk-ondemand.jp
+diamond.jp
 realsound.jp
 hewlett-packard.jp
 jword.jp
@@ -23281,6 +23332,7 @@ amazon.jp
 aboutamazon.jp
 arzon.jp
 orn.jp
+bunshun.jp
 misskey.noellabo.jp
 next11.co.jp
 ikea.co.jp
@@ -23413,6 +23465,7 @@ shokochukin.co.jp
 sony-semicon.co.jp
 oricon.co.jp
 illusion.co.jp
+nishinippon.co.jp
 pearson.co.jp
 crypton.co.jp
 nexon.co.jp
@@ -23423,8 +23476,14 @@ nintendo.co.jp
 hyakugo.co.jp
 knowswho.co.jp
 yahoo.co.jp
+chibanippo.co.jp
+txbiz.tv-tokyo.co.jp
 nikkeibp.co.jp
 kobe-np.co.jp
+hokkaido-np.co.jp
+kyoto-np.co.jp
+tokyo-np.co.jp
+chugoku-np.co.jp
 snk-corp.co.jp
 yostar.co.jp
 softether.co.jp
@@ -23465,6 +23524,7 @@ pixiv.co.jp
 hmv.co.jp
 abematv.co.jp
 skyperfectv.co.jp
+news.ntv.co.jp
 dynacw.co.jp
 bmw.co.jp
 njpw.co.jp
@@ -23479,6 +23539,7 @@ kaspersky.co.jp
 family.co.jp
 sony.co.jp
 coeteco.jp
+kanaloco.jp
 vfsco.jp
 nicovideo.jp
 unext-info.jp
@@ -23591,6 +23652,7 @@ api-p.videomarket.jp
 nexton-net.jp
 microsoft.jp
 gmo-insight.jp
+president.jp
 misskeyusercontent.jp
 fanspot.jp
 tryheart.jp
@@ -24145,6 +24207,7 @@ intuit.fr
 qwant.fr
 pearsonassessment.fr
 lepoint.fr
+dht.wifi.pps.univ-paris-diderot.fr
 pinterest.fr
 huffingtonpost.fr
 ntdtv.fr
@@ -29305,6 +29368,7 @@ merit-times.com.tw
 chinatimes.com.tw
 readingtimes.com.tw
 epochtimes.com.tw
+taiwantimes.com.tw
 infotimes.com.tw
 libertytimes.com.tw
 volvobuses.com.tw
@@ -29320,6 +29384,7 @@ cts.com.tw
 macts.com.tw
 ltsports.com.tw
 8news.com.tw
+cnews.com.tw
 cdnews.com.tw
 tssdnews.com.tw
 southnews.com.tw
@@ -29361,6 +29426,7 @@ settv.com.tw
 nexttv.com.tw
 cw.com.tw
 dynacw.com.tw
+pinview.com.tw
 bmw.com.tw
 jendow.com.tw
 kkbox.com.tw
@@ -29413,6 +29479,7 @@ cofacts.tw
 peoplenews.tw
 technews.tw
 mnews.tw
+taronews.tw
 228.net.tw
 ebc.net.tw
 mymusic.net.tw
@@ -29431,7 +29498,6 @@ moptt.tw
 watchout.tw
 pubu.tw
 chardb.iis.sinica.edu.tw
-xiaoxue.iis.sinica.edu.tw
 char.iis.sinica.edu.tw
 khc.edu.tw
 mbct.mlc.edu.tw

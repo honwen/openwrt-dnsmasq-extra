@@ -2,14 +2,16 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=dnscrypt
-PKG_VERSION:=2020-06-12
-PKG_RELEASE:=2.0.44
+PKG_SOURCE_DATE:=2020-06-12
+PKG_UPSTREAM_VERSION:=2.0.44
+PKG_VERSION:=$(subst -,.,$(PKG_SOURCE_DATE)).$(PKG_UPSTREAM_VERSION)
+PKG_RELEASE:=1
 PKG_MAINTAINER:=honwen <https://github.com/honwen>
 
 PKG_ARCH:=$(subst mipsel,mipsle,$(ARCH))
-PKG_SOURCE:=dnscrypt-proxy-linux_$(PKG_ARCH)-$(PKG_RELEASE).tar.gz
-PKG_SOURCE_URL:=https://github.com/jedisct1/dnscrypt-proxy/releases/download/$(PKG_RELEASE)/
-PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_RELEASE)
+PKG_SOURCE:=dnscrypt-proxy-linux_$(PKG_ARCH)-$(PKG_UPSTREAM_VERSION).tar.gz
+PKG_SOURCE_URL:=https://github.com/jedisct1/dnscrypt-proxy/releases/download/$(PKG_UPSTREAM_VERSION)/
+PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_UPSTREAM_VERSION)
 PKG_HASH:=skip
 
 include $(INCLUDE_DIR)/package.mk

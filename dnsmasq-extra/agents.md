@@ -153,7 +153,7 @@ grep -n '某域名' direct.new | cat -A     # ^M$ 结尾即带 CR，前导点一
 
 ### 触发
 
-`generate.sh` 生成时只改 `PKG_VERSION` 的日期。`update.sh` 判定逻辑是
+`generate.sh` 生成时只改 `PKG_SOURCE_DATE` 的日期。`update.sh` 判定逻辑是
 **日期 != 今天**才重新生成（`update.sh` 中 `process_generate`），因此：
 
 - 同一天内改了 `generate.sh`，`./update.sh` **不会**重新生成，需要手动跑
